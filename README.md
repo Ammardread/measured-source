@@ -4,6 +4,8 @@
 
 **Would a measurement update change which connections you review?** We compared two versions of TShark on the same recorded TLS handshakes. Every connection got a different JA4 fingerprint. Only **163 of 320** changed review status.
 
+**[Explore the interactive study](https://ammardread.github.io/measured-source/)** · [Read the method](METHOD.md)
+
 ## Try it offline
 
 1. Download the repository as a ZIP, extract it, and open [index.html](index.html) in a browser with JavaScript enabled. Keep the files together. No server, installation or account is needed.
