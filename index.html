@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same traffic, different review lists — Measured Source</title>
+<link rel="stylesheet" href="study.css">
+<script defer src="data.js"></script>
+<script defer src="study.js"></script>
+<body>
+<a class="skip" href="#experiment">Skip to experiment</a>
+<header class="wrap">
+  <a class="brand" href="#top"><svg viewBox="0 0 42 32" width="40" height="32" aria-hidden="true"><path d="M1 3C19 3 17 21 41 21M1 9C18 9 19 25 41 25M1 15C17 15 19 29 41 29M1 21H9M1 27H14" fill="none" stroke="currentColor" stroke-width="3"/></svg>Measured Source</a>
+  <nav><a href="#experiment">Experiment</a><a href="#inspect">Inspect</a><a href="#verify">Verify</a></nav>
+</header>
+<main id="top">
+  <section class="wrap hero" aria-labelledby="headline">
+    <div class="intro">
+      <p class="edition">Interactive study <span>/</span> TLS fingerprints</p>
+      <h1 id="headline">Same traffic.<br>Different<br class="split"> review lists.</h1>
+      <p class="lead">JA4 fingerprints changed for all <b>320</b> connections. Only <b>163</b> review decisions changed.</p>
+      <p>Review rule: the fingerprint appears <strong>once in a run of 16 connections</strong>.</p>
+    </div>
+    <figure>
+      <figcaption>Lab simulation only. No real alerts or security gains were measured.</figcaption>
+      <div class="charthead"><div>TShark 4.6.4<strong>163</strong>for review</div><div>TShark 4.6.9<strong>0</strong>for review</div></div>
+      <div class="guide">One line per connection<span aria-hidden="true"> →</span></div>
+      <div class="bands">
+        <svg id="flow" viewBox="0 0 600 286" role="img" aria-label="Read from 4.6.4 on the left to 4.6.9 on the right. Each line tracks one connection. Both paths end off the list."></svg>
+        <span class="upper">163 left the list →</span>
+        <span class="lower">157 stayed off →</span>
+      </div>
+      <div class="chartfoot"><span>157 off list</span><span>320 off list</span></div>
+    </figure>
+    <a class="jump" href="#experiment">Change the rule <span aria-hidden="true">↓</span></a>
+  </section>
+  <section id="experiment">
+    <div class="wrap">
+      <div class="heading"><h2>What counts as rare?</h2><button class="link" id="predict" aria-haspopup="dialog">Try a prediction</button></div>
+      <p>Keep the 320 connections fixed. Change which ones we count together, or how often a fingerprint can appear.</p>
+      <div class="bench">
+        <div>
+          <fieldset id="groups"><legend>Count within</legend>
+            <label><input type="radio" name="group" value="run" checked><span>Run · 16</span></label>
+            <label><input type="radio" name="group" value="batch"><span>Batch · 80</span></label>
+            <label><input type="radio" name="group" value="all"><span>All 320</span></label>
+          </fieldset>
+          <fieldset><legend>Mark fingerprints seen</legend>
+            <label><input type="radio" name="limit" value="1" checked><span>Once</span></label>
+            <label><input type="radio" name="limit" value="2"><span>≤ 2 times</span></label>
+            <label><input type="radio" name="limit" value="3"><span>≤ 3 times</span></label>
+          </fieldset>
+          <button class="link" id="reset">Reset to study rule</button>
+        </div>
+        <div class="outcome" aria-live="polite" aria-atomic="true">
+          <strong id="status"></strong>
+          <div class="bar"><span>4.6.4</span><div><i></i></div><b></b></div>
+          <div class="bar"><span>4.6.9</span><div><i></i></div><b></b></div>
+          <p id="out"></p>
+        </div>
+      </div>
+      <p class="note" id="groupNote"></p>
+    </div>
+  </section>
+  <section class="wrap block" id="inspect">
+    <h2>Follow one connection</h2>
+    <p>A fingerprint is a short label for features of a TLS handshake. Choose a connection to compare its two labels under your current rule.</p>
+    <div class="picker"><label>Run <select id="run"></select></label><label>Connection <select id="pos"></select></label><button id="other" class="link">Find a different outcome</button></div>
+    <div class="choices" role="group" aria-label="Connection in selected run"></div>
+    <p class="key">Each mark is one connection. <b>−</b> Leaves review &nbsp; <b>=</b> Stays in review &nbsp; <b>·</b> Stays off</p>
+    <div class="detail" aria-live="polite">
+      <h3 id="which"></h3>
+      <div id="versions"></div>
+      <p id="why"></p>
+    </div>
+    <details><summary>Why did the fingerprints change?</summary>
+      <p>Browsers sometimes insert reserved values called GREASE to keep the TLS ecosystem flexible. TShark 4.6.4 counted them in the list of signature algorithms. Version 4.6.9 ignored them there. Filtering just those values reproduced the newer fingerprint in all 320 pairs. This was a <a href="https://www.wireshark.org/docs/relnotes/wireshark-4.6.9.html">known Wireshark fix</a>.</p>
+      <p>Not every difference is an error. The browser also offered a pre-shared key in 280 of these handshakes, and the server accepted it each time. The presence of that extension distinguished the two remaining fingerprints.</p>
+    </details>
+    <details><summary>When did the difference disappear?</summary>
+      <p>In a Chromium 151 pilot (P02), the signature list contained no GREASE. Both versions marked 0 of 16 for review. In each Chromium 156 pilot (P03 and P04), those values were present: the counts were 10 and 0. An earlier attempt, P01, lacked a visit log.</p>
+      <p>These pilots are separate from the study. Browser builds and collection conditions differed. They do not isolate a browser-version effect.</p>
+    </details>
+  </section>
+  <section id="verify" class="wrap block">
+    <h2>Check the evidence</h2>
+    <p>20 runs on one host, in four batches of five. Chromium 156.0.8078.79 made 480 page visits and opened 510 connections. We took the first 16 connections per run in opening order and read the same recorded bytes with both versions.</p>
+    <p>The share marked for review fell in all 20 runs. The median drop was 53.125 percentage points. Across the 320 selected connections, 163 decisions changed (50.94%). The first number describes the middle of 20 run-level differences; the second is a pooled share of decisions.</p>
+    <details><summary>Compare every run under the original rule</summary>
+      <table><caption>Connections marked for review per 16</caption><thead><tr><th>Run</th><th>Batch</th><th>4.6.4</th><th>4.6.9</th></tr></thead><tbody></tbody></table>
+    </details>
+    <details><summary>Method, limits and the eight-connection check</summary>
+      <p>The plan called for at least 18 valid runs and a drop in at least 16 of 20. No runs were excluded. The median drop for the first eight connections alone was 75 percentage points. That planned check uses only half the observations. It is not the same as regrouping all 320 above.</p>
+      <p>The replays used a single lab setup, not 20 independent populations. All selected handshakes contained GREASE in the signature list. No real alerts, threat labels or analyst workloads were measured.</p>
+      <p>For each run, count each full JA4 string separately per version. Mark a row if its count is one. Compare the marks at the same position, not the fingerprints as row identifiers.</p>
+    </details>
+    <h3>Recount from the data</h3>
+    <p>Save all three files together and run <code>python3 verify.py</code>. If the script opens as text, use “Save link as” to keep the name <code>verify.py</code>. The tables verify counts, not packet extraction.</p>
+    <div class="downloads"><a download href="pairs.csv">Connection pairs ↓</a><a download href="runs.csv">Run totals ↓</a><a download href="verify.py">Python script ↓</a></div>
+  </section>
+</main>
+<footer class="wrap">Measured Source &nbsp; / &nbsp; v0.1 <a href="#top">Back to study ↑</a></footer>
+<dialog aria-labelledby="question"><form method="dialog"><button class="link">Close</button></form>
+  <h3 id="question">What if we count all 320 together?</h3>
+  <p>In 4.6.4, 163 connections were unique within their own runs. How many still have a fingerprint that appears only once across the whole study?</p>
+  <div id="answers"><button>2</button><button>26</button><button>163</button></div>
+  <p id="answer" aria-live="polite"></p>
+  <button hidden id="apply">See this comparison</button>
+</dialog>
+<noscript>The interactive study requires JavaScript. The data links are in Check the evidence.</noscript>
+</body></html>
